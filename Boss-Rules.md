@@ -56,17 +56,19 @@ data/botzmobleveling/mob_levels/bosses/<rulename>.json
 |-------|------|---------|-------------|
 | `display_name` | String | `"Boss"` | Name shown above boss. Supports color codes |
 | `tier` | Integer | `1` | Boss tier (1 = normal, 2 = elite, 3 = legendary) |
-| `level` | Integer | `50` | Fixed level for the boss |
-| `ignore_level_cap` | Boolean | `true` | Bypass global level cap |
+| `level` | Integer | `50` | The boss's level. Applied to the mob and used for its nameplate, boss bar, kill XP, and attribute scaling. Clamped to the global cap unless `ignore_level_cap` is true |
+| `ignore_level_cap` | Boolean | `true` | Let `level` exceed the global level cap |
+
+> **Stats = `level` scaling + `stat_multipliers`.** A boss's final stats come from two sources: (1) the spawn rule's `attribute_scaling` re-applied at the boss `level`, and (2) the flat `stat_multipliers` below, which multiply the mob's **base** value. Use `level` for "how high-level is it," and `stat_multipliers` for a guaranteed extra spike (e.g. `max_health: 50.0` = 50× base HP).
 
 ### Visual Effects
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `size_multiplier` | Float | `1.0` | Scale the boss model size |
+| `size_multiplier` | Float | `1.0` | ⚠️ **Not functional in 1.20.1** — parsed and stored, but model resizing requires a rendering mixin that doesn't exist yet. Has no visual effect. |
 | `glow_effect` | Boolean | `true` | Apply glowing effect |
 | `glow_color` | String | `"red"` | Color of the glow |
-| `particle_effect` | String | `null` | Particle effect around boss |
+| `particle_effect` | String | `null` | Particle ID emitted around the boss (simple particles like `minecraft:flame`, `minecraft:soul`). |
 
 ### Boss Bar
 
@@ -299,6 +301,16 @@ Use Minecraft color codes with `§`:
 6. If roll succeeds, mob becomes a boss
 
 **Tip:** Use low spawn chances (0.01-0.05) for powerful bosses to keep them rare and exciting!
+
+### ⚠️ Boss rules are for *random* spawns
+
+Boss rules roll `spawn_chance` when a mob **spawns naturally** and turn it into a boss. They are not a way to give a *specific named entity* a guaranteed level. If you just want "this mob always spawns at level X," you usually want a [mob override](Mob-Overrides) (`fixed_level` or `level_bonus`) instead, which scales the mob without the boss bar/minions/announcement machinery.
+
+### ⚠️ `structures` won't match altar-/ritual-summoned bosses
+
+The `structures` filter requires the mob to be standing **inside a registered structure piece** at spawn time. Mobs that are summoned by an item or ritual (e.g. Cataclysm's Ignis at a Blazing Eye altar, or boss-anchor spawns) are **not** placed by structure generation, so `getStructureWithPieceAt` finds nothing and the rule is skipped — even if the altar sits visually inside the structure.
+
+For those bosses, **leave `structures` empty** (the boss can then spawn anywhere the `target_mobs` appear) and rely on `spawn_chance`/`biomes` to gate it. If you need a *guaranteed* level for a summoned mob, use a `mob_overrides` entry on a base/biome/dimension rule instead — see [Mob Overrides → Scaling Specific Mobs Harder Than the Rest](Mob-Overrides#scaling-specific-mobs-harder-than-the-rest).
 
 ## Config Integration
 

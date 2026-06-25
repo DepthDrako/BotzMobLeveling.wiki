@@ -82,6 +82,32 @@ final_value = (base_value + additions) × (1 + bonus)
 
 Useful for percentage-based scaling that stacks with other effects.
 
+## Additive vs Percentage: Picking the Right Operation
+
+This is the single most important decision when tuning scaling, especially in modpacks with high-HP modded mobs and bosses.
+
+**`addition` adds a flat amount that ignores the mob's base stat.** A rule of `+2 HP per level` gives every mob the same bonus:
+
+| Mob | Base HP | At level 68 (+136 HP) | Result |
+|-----|---------|-----------------------|--------|
+| Zombie | 20 | +136 | 156 HP (×7.8 — brutal) |
+| Modded boss | 350 | +136 | 486 HP (×1.4 — barely noticeable) |
+
+The same number is overpowering for weak mobs and trivial for tanky ones. You **cannot** tune a flat health bonus that feels right for both vanilla mobs and modded bosses at once — this is the classic "my big boss barely scaled" problem.
+
+**`multiply_base` scales relative to each mob's own base stat,** so every mob gets proportionally stronger:
+
+| Mob | Base HP | At level 68 (+4%/level = ×3.72 bonus) | Result |
+|-----|---------|---------------------------------------|--------|
+| Zombie | 20 | ×4.72 total | ~94 HP |
+| Modded boss | 350 | ×4.72 total | ~1652 HP |
+
+Both stay threatening at their own scale. **For `max_health` and `attack_damage`, prefer `multiply_base`** — this is what the bundled example datapack now uses (+4%/level health, +3%/level damage).
+
+**Keep `addition` for stats whose base value is often `0`** — `armor`, `armor_toughness`, `knockback_resistance`, `attack_knockback`. `multiply_base` of `0` is always `0`, so a percentage does nothing for these. Movement speed is also usually left additive (small steps) to avoid runaway speeds.
+
+> **Want one mob to scale harder than the rest?** Don't crank the shared rule — that buffs everything. Put a stronger `attribute_scaling` block (or `attribute_multipliers`) inside a per-mob [`mob_overrides`](Mob-Overrides) entry. See *"Scaling specific mobs harder than the rest"* on that page.
+
 ## Supported Attributes
 
 ### Vanilla Attributes

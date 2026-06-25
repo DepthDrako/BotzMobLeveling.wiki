@@ -53,7 +53,7 @@ Give zombies in strongholds a fixed level of 200:
 
 ### Level Bonus
 
-Add 50 levels to whatever the rule calculates:
+`level_bonus` adds levels **on top of** whatever the rule calculates (distance, random, or fixed). The base level is worked out and clamped to the rule's `level_range` **first**, then the bonus is added — so the bonus genuinely stacks instead of being swallowed by `max_level`.
 
 ```json
 {
@@ -65,13 +65,16 @@ Add 50 levels to whatever the rule calculates:
   },
   "mob_overrides": {
     "minecraft:skeleton": {
-      "level_bonus": 50
+      "level_bonus": 50,
+      "ignore_level_cap": true
     }
   }
 }
 ```
 
-A skeleton that would be level 75 becomes level 125.
+A skeleton that would be level 75 becomes level **125**.
+
+> **⚠️ The global level cap still applies.** The result of `level_bonus` is clamped to `globalLevelCap` (config, default **100**) unless you set `"ignore_level_cap": true` on the override (as above) **or** raise `globalLevelCap`. Without one of those, `75 + 50` is capped back down to 100. This is the most common reason a `level_bonus` "doesn't seem to do anything."
 
 ### Custom Level Range
 
@@ -122,6 +125,49 @@ By default, all levels are capped by `globalLevelCap` in the config. Override th
   }
 }
 ```
+
+## Scaling Specific Mobs Harder Than the Rest
+
+A very common goal: *"keep normal distance scaling for everything, but make certain modded mobs/bosses much stronger — without buffing weak mobs too."*
+
+Don't crank the shared rule's numbers (that buffs everything). Instead attach a per-mob override to a **catch-all base rule** (or a biome/dimension rule) and give just those mobs a `level_bonus` plus a steeper `attribute_scaling`. The override can also widen its own `max_level` so the bonus isn't clamped by the parent rule's range — only the listed mob is affected.
+
+```json
+// data/<your_pack>/data/botzmobleveling/mob_levels/base/cata_bosses.json
+{
+  "priority": 50,
+  "enabled": true,
+  "level_mode": "distance",
+  "level_range": { "min": 1, "max": 100 },
+
+  "mob_overrides": {
+    "cataclysm:ignis": {
+      "level_bonus": 50,
+      "max_level": 300,
+      "ignore_level_cap": true,
+      "attribute_scaling": {
+        "minecraft:generic.max_health": {
+          "base_bonus": 0.0,
+          "per_level": 0.06,
+          "operation": "multiply_base"
+        },
+        "minecraft:generic.attack_damage": {
+          "base_bonus": 0.0,
+          "per_level": 0.04,
+          "operation": "multiply_base"
+        }
+      }
+    }
+  }
+}
+```
+
+What this does:
+- Every overworld mob still levels by distance, 1–100, with the normal scaling.
+- **Only** `cataclysm:ignis` gets its level pushed **+50 above** the surrounding mobs, can climb past 100 (its own `max_level` is 300, and `ignore_level_cap` lets it bypass the global cap), and uses a stronger percentage-based health/damage curve.
+- No other mob is touched.
+
+> **Note for altar-/ritual-summoned mobs (e.g. Cataclysm bosses):** these don't spawn as part of a structure, so a `structures` filter (in either a structure rule **or** a boss rule) will never match them — the mob isn't standing inside a registered structure piece when it appears. Use a **base/biome/dimension rule with a `mob_overrides` entry** (like above) for guaranteed, location-independent scaling, rather than a structure rule.
 
 ## Passive Mob Combat
 
@@ -338,11 +384,12 @@ By default, passive mobs don't receive levels. To level passive mobs:
 
 ### Override Priority
 
-1. Mob override `fixed_level` takes absolute priority
-2. Mob override level range overrides parent range
-3. `level_bonus` is added to calculated levels
-4. `attribute_scaling` replaces parent scaling
-5. `attribute_multipliers` multiply parent scaling
+1. Mob override `fixed_level` takes absolute priority (skips range + bonus)
+2. Mob override level range overrides the parent range
+3. The base level is calculated and **clamped to the range**
+4. `level_bonus` is then added **on top** of the clamped level
+5. The global level cap is applied last (unless `ignore_level_cap` is set)
+6. `attribute_scaling` replaces parent scaling; `attribute_multipliers` multiply it
 
 ## Tips
 
